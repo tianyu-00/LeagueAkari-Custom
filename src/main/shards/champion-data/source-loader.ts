@@ -134,22 +134,24 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
   /**
    * OP.GG's "ARAM: Mayhem" build page shows the ARAM build (spells, items, skills) for the
    * emerald+ tier with the rune section hidden, so the Mayhem build comes from the `aram` endpoint
-   * at `emerald_plus` (verified: the site's core builds match it exactly). (The separate
+   * at the selected rank, `emerald_plus` by default (verified: the site's core builds match it). (The separate
    * `aram_mayhem_classic` endpoint is the "Mayhem Classic" mode and is empty for many champions.)
    * Optional: the augment tiers are still useful without it.
    */
   private async _loadOpggMayhemBuild(
+    query: ChampionDataQuery,
     championId: number,
     options: ChampionDataLoadOptions
   ): Promise<ChampionDataDetails | null> {
     try {
+      const tier = (query.tier as TierType | undefined) ?? 'emerald_plus'
       let response = await this._opggApi.getChampion('global', 'aram', championId, null, {
-        tier: 'emerald_plus',
+        tier,
         signal: options.signal
       })
-      // A rarely played champion can have no emerald+ sample; fall back to all ranks.
-      const emerald = response.data.data
-      if (!emerald.summoner_spells?.length && !emerald.core_items?.length) {
+      // A rarely played champion can have no sample at the chosen rank; fall back to all ranks.
+      const sample = response.data.data
+      if (!sample.summoner_spells?.length && !sample.core_items?.length) {
         response = await this._opggApi.getChampion('global', 'aram', championId, null, {
           signal: options.signal
         })
@@ -178,7 +180,7 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
       if (!tierItem) return null
 
       const details = adaptOpggMayhemDetails(tierItem, augments.data, { dataDate: null })
-      const build = await this._loadOpggMayhemBuild(championId, options)
+      const build = await this._loadOpggMayhemBuild(query, championId, options)
       return build ? { ...details, sections: { ...build.sections, ...details.sections } } : details
     }
 

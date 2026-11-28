@@ -361,7 +361,10 @@ export function provideOpgg() {
       const targetSource = opts.source ?? preferredSource.value
       const targetMode = opts.mode ?? mode.value
       const targetRegion = opts.region ?? region.value
-      const targetTier = opts.tier ?? tier.value
+      // Mayhem's build defaults to emerald+ like the OP.GG site, unless a rank was chosen.
+      const targetTier =
+        opts.tier ??
+        (targetMode === 'aram_mayhem' && tier.value === 'all' ? 'emerald_plus' : tier.value)
       let targetChampionId = opts.championId ?? championId.value
       let targetPosition = opts.position ?? position.value
       const capability = getChampionDataCapability(targetSource, toChampionDataMode(targetMode))

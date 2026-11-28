@@ -41,7 +41,8 @@ export const CHAMPION_DATA_CAPABILITIES: Readonly<
     },
     {
       mode: 'aram_mayhem',
-      filters: [],
+      // tier selects the rank of the ARAM build that backs the Mayhem view
+      filters: ['tier'],
       features: ['champion-overview', 'champion-summary', 'champion-augments']
     },
     {
