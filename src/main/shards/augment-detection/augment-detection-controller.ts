@@ -15,6 +15,7 @@ import {
   matchAugmentName
 } from './augment-name-matcher'
 import { AugmentOcrExecutor, type OcrLanguage } from './augment-ocr-executor'
+import { AugmentStatsLoader } from './augment-stats-loader'
 import { getCardTitleRects, isAugmentSelectionVisible } from './card-layout'
 import { AUGMENT_DETECTION_POLL_INTERVAL, type AugmentDetectionMainContext } from './context'
 import { preprocessTitleStrip } from './title-strip'
@@ -25,6 +26,7 @@ const PREVIEW_WIDTH = 960
 export class AugmentDetectionController {
   private readonly _capture = new AugmentCaptureExecutor()
   private readonly _ocr: AugmentOcrExecutor
+  private readonly _statsLoader: AugmentStatsLoader
 
   private _timer: NodeJS.Timeout | null = null
   private _isScanning = false
@@ -34,6 +36,7 @@ export class AugmentDetectionController {
 
   constructor(private readonly _context: AugmentDetectionMainContext) {
     this._ocr = new AugmentOcrExecutor(_context.logger)
+    this._statsLoader = new AugmentStatsLoader(_context.championData, _context.logger)
   }
 
   watch() {
@@ -71,6 +74,7 @@ export class AugmentDetectionController {
     }
 
     this._context.logger.info('Augment detection polling started')
+    void this._statsLoader.prefetch(this._getCurrentChampionId())
     this._context.state.setStatus('idle')
     this._timer = setInterval(() => void this._pollOnce(), AUGMENT_DETECTION_POLL_INTERVAL)
   }
@@ -106,6 +110,14 @@ export class AugmentDetectionController {
 
     const augments = this._context.leagueClient.data.gameData.augments
     return inferOcrLanguageFromNames(Object.values(augments).map((augment) => augment.nameTRA))
+  }
+
+  private _getCurrentChampionId() {
+    const { leagueClient } = this._context
+    const puuid = leagueClient.data.summoner.me?.puuid
+    const selections = leagueClient.data.gameflow.session?.gameData.playerChampionSelections
+    const championId = selections?.find((selection) => selection.puuid === puuid)?.championId
+    return championId || null
   }
 
   private _getNameIndex() {
@@ -146,6 +158,7 @@ export class AugmentDetectionController {
       state.setStatus('scanning')
 
       const nameIndex = this._getNameIndex()
+      const championId = this._getCurrentChampionId()
       const strips = getCardTitleRects(frame.width, frame.height).map((rect) => {
         const strip = frame.image
           .crop(rect)
@@ -182,6 +195,7 @@ export class AugmentDetectionController {
             ocrConfidence: 0,
             match: null,
             candidates: [],
+            stats: null,
             titleImage
           })
           continue
@@ -189,12 +203,16 @@ export class AugmentDetectionController {
 
         const { text, confidence } = await this._ocr.recognize(png, language)
         const { match, candidates } = matchAugmentName(text, nameIndex)
+        const stats = match
+          ? await this._statsLoader.getCardStats(match.augmentIds, championId)
+          : null
         cards.push({
           index,
           ocrText: text.replace(/\s/g, ''),
           ocrConfidence: Math.round(confidence),
           match,
           candidates,
+          stats,
           titleImage
         })
       }
@@ -206,7 +224,11 @@ export class AugmentDetectionController {
         selectionVisible,
         cards,
         durationMs: Date.now() - startedAt,
-        ocrLanguage: language
+        ocrLanguage: language,
+        championId,
+        championName: championId
+          ? (this._context.leagueClient.data.gameData.champions[championId]?.name ?? null)
+          : null
       }
 
       this._lastFingerprints = fingerprints

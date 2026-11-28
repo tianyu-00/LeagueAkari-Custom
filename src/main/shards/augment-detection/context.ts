@@ -1,3 +1,4 @@
+import type { ChampionDataMain } from '../champion-data'
 import type { AkariIpcMain } from '../ipc'
 import type { LeagueClientMain } from '../league-client'
 import type { AkariLogger } from '../logger-factory'
@@ -12,6 +13,7 @@ export const AUGMENT_DETECTION_POLL_INTERVAL = 1500
 
 export interface AugmentDetectionMainContext {
   namespace: string
+  championData: ChampionDataMain
   leagueClient: LeagueClientMain
   logger: AkariLogger
   ipc: AkariIpcMain

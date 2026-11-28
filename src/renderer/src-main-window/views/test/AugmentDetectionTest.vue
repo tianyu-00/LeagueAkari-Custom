@@ -29,7 +29,8 @@
       <div class="text-xs text-black/60 dark:text-white/60">
         {{ result.screenWidth }}×{{ result.screenHeight }} · selection frame
         {{ result.selectionVisible ? 'detected' : 'not detected' }} · OCR {{ result.ocrLanguage }} ·
-        {{ result.durationMs }} ms · {{ new Date(result.capturedAt).toLocaleTimeString() }}
+        {{ result.durationMs }} ms · {{ new Date(result.capturedAt).toLocaleTimeString() }} ·
+        champion {{ result.championName ?? '(unknown)' }}
       </div>
 
       <div class="grid grid-cols-1 gap-3 xl:grid-cols-3">
@@ -53,6 +54,30 @@
             </span>
           </div>
           <div v-else class="text-sm text-red-500">No confident match</div>
+          <div v-if="card.stats" class="flex flex-col gap-1 text-sm">
+            <div v-if="card.stats.opgg">
+              <b>OP.GG</b> · tier {{ card.stats.opgg.tier ?? '-' }} · score
+              {{ card.stats.opgg.performanceScore?.toFixed(1) ?? '-' }} · pick
+              {{ formatRate(card.stats.opgg.popularity) }}
+              <span class="text-xs text-black/50 dark:text-white/50">
+                (id {{ card.stats.opgg.augmentId }})
+              </span>
+            </div>
+            <div v-else class="text-black/50 dark:text-white/50">OP.GG: no data</div>
+            <div v-if="card.stats.tencent">
+              <b>Tencent</b> · tier {{ card.stats.tencent.tier ?? '-' }} · win
+              {{ formatRate(card.stats.tencent.winRate) }} (#{{
+                card.stats.tencent.winRank ?? '-'
+              }}) · pick {{ formatRate(card.stats.tencent.pickRate) }}
+              <span v-if="card.stats.tencent.isChampionTopPick" class="text-amber-500">
+                ★ top pick for {{ result.championName }}
+              </span>
+              <span class="text-xs text-black/50 dark:text-white/50">
+                (id {{ card.stats.tencent.augmentId }})
+              </span>
+            </div>
+            <div v-else class="text-black/50 dark:text-white/50">Tencent: no data</div>
+          </div>
           <div class="text-xs text-black/60 dark:text-white/60">
             <div v-for="candidate in card.candidates" :key="candidate.augmentIds[0]">
               {{ candidate.name }} — {{ candidate.score.toFixed(2) }}
@@ -95,6 +120,12 @@ const result = computed(() => {
   if (!manual) return live
   return live.capturedAt > manual.capturedAt ? live : manual
 })
+
+// Upstream sources disagree on whether a rate is 0..1 or already a percentage.
+const formatRate = (value: number | null | undefined) => {
+  if (value === null || value === undefined) return '-'
+  return `${(value <= 1.5 ? value * 100 : value).toFixed(1)}%`
+}
 
 const languageOptions = [
   { label: 'Auto (by client)', value: 'auto' },

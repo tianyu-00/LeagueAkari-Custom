@@ -1,6 +1,7 @@
 import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
 import { z } from 'zod'
 
+import { ChampionDataMain } from '../champion-data'
 import { AkariIpcMain } from '../ipc'
 import { LeagueClientMain } from '../league-client'
 import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
@@ -26,6 +27,7 @@ export class AugmentDetectionMain implements IAkariShardInitDispose {
   private readonly _ipcHandlers: AugmentDetectionIpcHandlers
 
   constructor(
+    private readonly _championData: ChampionDataMain,
     private readonly _leagueClient: LeagueClientMain,
     private readonly _ipc: AkariIpcMain,
     private readonly _mobxUtils: MobxUtilsMain,
@@ -47,6 +49,7 @@ export class AugmentDetectionMain implements IAkariShardInitDispose {
 
     this._context = {
       namespace: AugmentDetectionMain.id,
+      championData: this._championData,
       leagueClient: this._leagueClient,
       logger: this._logger,
       ipc: this._ipc,
