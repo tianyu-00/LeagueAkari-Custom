@@ -96,7 +96,7 @@
         <div class="common-button-outer">
           <NBadge dot type="success" :show="ads.settings.enabled" :offset="[-4, 4]">
             <div class="common-button-inner">
-              <NIcon><ScanOutline /></NIcon>
+              <NIcon class="text-pink-400! dark:text-pink-300!"><SparklesOutline /></NIcon>
             </div>
           </NBadge>
         </div>
@@ -148,7 +148,7 @@ import {
 } from '@shared/types/app-theme'
 import { ChartLineData, Checkmark, Notification } from '@vicons/carbon'
 import { Window24Filled } from '@vicons/fluent'
-import { ColorPaletteOutline, LogoGithub, ScanOutline } from '@vicons/ionicons5'
+import { ColorPaletteOutline, LogoGithub, SparklesOutline } from '@vicons/ionicons5'
 import { useTranslation } from 'i18next-vue'
 import { NBadge, NButton, NDropdown, NIcon, NPopover, NTag, NTooltip } from 'naive-ui'
 import { DropdownMixedOption } from 'naive-ui/es/dropdown/src/interface'
