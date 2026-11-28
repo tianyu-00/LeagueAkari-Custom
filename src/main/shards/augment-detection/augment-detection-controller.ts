@@ -16,12 +16,19 @@ import {
 } from './augment-name-matcher'
 import { AugmentOcrExecutor, type OcrLanguage } from './augment-ocr-executor'
 import { AugmentStatsLoader } from './augment-stats-loader'
-import { detectAugmentCardCount, getCardTitleRects, getTitleFingerprints } from './card-layout'
+import {
+  type Rect,
+  detectAugmentCardCount,
+  getCardTitleRects,
+  getTitleFingerprints
+} from './card-layout'
 import { AUGMENT_DETECTION_POLL_INTERVAL, type AugmentDetectionMainContext } from './context'
 import { preprocessTitleStrip } from './title-strip'
 
 /** Title glyphs read best at about their 1440p size; scale smaller frames up to match it. */
 const OCR_REFERENCE_HEIGHT = 1440
+/** Glyph-size multipliers tried in order until a title matches; the first read is the cheapest. */
+const OCR_SCALE_MULTIPLIERS = [1, 2, 3]
 /** Width of the cheap probe frame; wide enough to sample the card body and title regions. */
 const PROBE_WIDTH = 640
 const PREVIEW_WIDTH = 960
@@ -193,11 +200,11 @@ export class AugmentDetectionController {
 
     const nameIndex = this._getNameIndex()
     const championId = this._getCurrentChampionId()
-    const ocrScale = Math.max(1, OCR_REFERENCE_HEIGHT / frame.height)
-    const strips = getCardTitleRects(frame.width, frame.height, cardCount).map((rect) => {
+    const baseScale = Math.max(1, OCR_REFERENCE_HEIGHT / frame.height)
+    const prepareStrip = (rect: Rect, scale: number) => {
       const strip = frame.image
         .crop(rect)
-        .resize({ width: Math.round(rect.width * ocrScale), quality: 'best' })
+        .resize({ width: Math.round(rect.width * scale), quality: 'best' })
       const size = strip.getSize()
       const prepared = preprocessTitleStrip({
         data: strip.toBitmap(),
@@ -207,14 +214,15 @@ export class AugmentDetectionController {
       const png = nativeImage
         .createFromBitmap(prepared.bitmap, { width: size.width, height: size.height })
         .toPNG()
-      return { prepared, png }
-    })
+      return { hasText: prepared.hasText, png }
+    }
 
     const cards: AugmentCardDetection[] = []
-    for (const [index, { prepared, png }] of strips.entries()) {
-      const titleImage = `data:image/png;base64,${png.toString('base64')}`
+    for (const [index, rect] of getCardTitleRects(frame.width, frame.height, cardCount).entries()) {
+      const first = prepareStrip(rect, baseScale)
+      const titleImage = `data:image/png;base64,${first.png.toString('base64')}`
 
-      if (!prepared.hasText) {
+      if (!first.hasText) {
         cards.push({
           index,
           ocrText: '',
@@ -227,17 +235,35 @@ export class AugmentDetectionController {
         continue
       }
 
-      const { text, confidence } = await this._ocr.recognize(png, language)
-      const { match, candidates } = matchAugmentName(text, nameIndex)
-      const stats = match
-        ? await this._statsLoader.getCardStats(match.augmentIds, championId)
+      // The OCR model reads some titles (especially short ones) only at a different glyph size,
+      // so retry at larger sizes until a title matches the catalog.
+      let best: {
+        text: string
+        confidence: number
+        matched: ReturnType<typeof matchAugmentName>
+      } | null = null
+      for (const multiplier of OCR_SCALE_MULTIPLIERS) {
+        const png = multiplier === 1 ? first.png : prepareStrip(rect, baseScale * multiplier).png
+        const { text, confidence } = await this._ocr.recognize(png, language)
+        const matched = matchAugmentName(text, nameIndex)
+        if (!best || (matched.match && !best.matched.match)) {
+          best = { text, confidence, matched }
+        }
+        if (matched.match) {
+          break
+        }
+      }
+
+      const { text, confidence, matched } = best!
+      const stats = matched.match
+        ? await this._statsLoader.getCardStats(matched.match.augmentIds, championId)
         : null
       cards.push({
         index,
         ocrText: text.replace(/\s/g, ''),
         ocrConfidence: Math.round(confidence),
-        match,
-        candidates,
+        match: matched.match,
+        candidates: matched.candidates,
         stats,
         titleImage
       })
