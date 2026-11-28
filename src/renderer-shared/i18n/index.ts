@@ -1,4 +1,5 @@
 import commonEn from '@shared/i18n/en/common.yaml'
+import augmentOverlayEn from '@shared/i18n/en/renderer/augment-overlay.yaml'
 import automationEn from '@shared/i18n/en/renderer/automation.yaml'
 import auxWindowEn from '@shared/i18n/en/renderer/aux-window.yaml'
 import cdTimerEn from '@shared/i18n/en/renderer/cd-timer.yaml'
@@ -14,6 +15,7 @@ import settingsEn from '@shared/i18n/en/renderer/settings.yaml'
 import shellEn from '@shared/i18n/en/renderer/shell.yaml'
 import toolkitEn from '@shared/i18n/en/renderer/toolkit.yaml'
 import commonZhCN from '@shared/i18n/zh-CN/common.yaml'
+import augmentOverlayZhCN from '@shared/i18n/zh-CN/renderer/augment-overlay.yaml'
 import automationZhCN from '@shared/i18n/zh-CN/renderer/automation.yaml'
 import auxWindowZhCN from '@shared/i18n/zh-CN/renderer/aux-window.yaml'
 import cdTimerZhCN from '@shared/i18n/zh-CN/renderer/cd-timer.yaml'
@@ -60,7 +62,8 @@ const rendererEn = mergeRendererResources(
   auxWindowEn,
   opggEn,
   cdTimerEn,
-  notificationsEn
+  notificationsEn,
+  augmentOverlayEn
 )
 
 const rendererZhCN = mergeRendererResources(
@@ -77,7 +80,8 @@ const rendererZhCN = mergeRendererResources(
   auxWindowZhCN,
   opggZhCN,
   cdTimerZhCN,
-  notificationsZhCN
+  notificationsZhCN,
+  augmentOverlayZhCN
 )
 
 i18next.init({

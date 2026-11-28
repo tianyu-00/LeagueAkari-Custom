@@ -1,0 +1,5 @@
+augmentOverlay:
+  topPick: 推荐
+  noData: 暂无数据
+  opggLine: 'T{{tier}} · 评分 {{score}}'
+  tencentLine: '胜率排名 #{{rank}}/{{total}} · {{winRate}} · 选取率 {{pickRate}}'

@@ -1,13 +1,9 @@
-/**
- * Geometry of the ARAM Mayhem augment selection screen.
- *
- * Measured at 2560x1440 with UI scale 0; every coordinate is relative to the screen centre (x)
- * or the screen top (y) at 1440p and scales with `height / 1440`, because the game anchors this
- * overlay to the centre and scales it with the vertical resolution.
- */
-const REFERENCE_HEIGHT = 1440
+import {
+  AUGMENT_CARD_CENTER_OFFSETS_X as CARD_CENTER_OFFSETS_X,
+  AUGMENT_LAYOUT_REFERENCE_HEIGHT as REFERENCE_HEIGHT
+} from '@shared/utils/augment-card-layout'
 
-const CARD_CENTER_OFFSETS_X = [-490, 0, 490]
+// Title strip and probe points, in the same 1440p units as the shared card geometry.
 const TITLE_HALF_WIDTH = 170
 const TITLE_TOP = 565
 const TITLE_HEIGHT = 55

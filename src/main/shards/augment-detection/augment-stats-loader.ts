@@ -72,6 +72,7 @@ export class AugmentStatsLoader {
               pickRate: tencentAugment.performance.pickRate,
               winRank: tencentAugment.performance.rank,
               pickRank: tencentAugment.rank,
+              totalAugments: tencent!.augments.size,
               isChampionTopPick:
                 !!championId && !!tencent!.championTopPicks.get(championId)?.has(tencentId)
             }

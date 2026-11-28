@@ -3,6 +3,11 @@
     <div class="flex shrink-0 flex-wrap items-center gap-3">
       <NSwitch :value="store.settings.enabled" @update:value="detection.setEnabled($event)" />
       <span class="text-sm">Auto-detect while in a game</span>
+      <NSwitch
+        :value="store.settings.overlayEnabled"
+        @update:value="detection.setOverlayEnabled($event)"
+      />
+      <span class="text-sm">Show overlay</span>
       <NSelect
         class="w-40"
         size="small"
@@ -66,9 +71,9 @@
             <div v-else class="text-black/50 dark:text-white/50">OP.GG: no data</div>
             <div v-if="card.stats.tencent">
               <b>Tencent</b> · tier {{ card.stats.tencent.tier ?? '-' }} · win
-              {{ formatFraction(card.stats.tencent.winRate) }} (#{{
+              {{ formatFractionPercent(card.stats.tencent.winRate) }} (#{{
                 card.stats.tencent.winRank ?? '-'
-              }}) · pick {{ formatFraction(card.stats.tencent.pickRate) }}
+              }}) · pick {{ formatFractionPercent(card.stats.tencent.pickRate) }}
               <span v-if="card.stats.tencent.isChampionTopPick" class="text-amber-500">
                 ★ top pick for {{ result.championName }}
               </span>
@@ -101,6 +106,7 @@ import { useInstance } from '@renderer-shared/shards'
 import { AugmentDetectionRenderer } from '@renderer-shared/shards/augment-detection'
 import { useAugmentDetectionStore } from '@renderer-shared/shards/augment-detection/store'
 import type { AugmentDetectionResult } from '@shared/types/augment-detection'
+import { formatFractionPercent, formatPercent } from '@shared/utils/augment-stats'
 import { NButton, NSelect, NSwitch, NTag } from 'naive-ui'
 import { computed, ref } from 'vue'
 
@@ -120,13 +126,6 @@ const result = computed(() => {
   if (!manual) return live
   return live.capturedAt > manual.capturedAt ? live : manual
 })
-
-// Tencent rates are fractions (0.55 = 55%); OP.GG's pick rate is already a percentage.
-const formatFraction = (value: number | null | undefined) =>
-  value === null || value === undefined ? '-' : `${(value * 100).toFixed(1)}%`
-
-const formatPercent = (value: number | null | undefined) =>
-  value === null || value === undefined ? '-' : `${value.toFixed(1)}%`
 
 const languageOptions = [
   { label: 'Auto (by client)', value: 'auto' },

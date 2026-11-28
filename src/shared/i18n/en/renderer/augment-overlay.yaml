@@ -1,0 +1,5 @@
+augmentOverlay:
+  topPick: TOP PICK
+  noData: no data
+  opggLine: 'T{{tier}} · Perf {{score}}'
+  tencentLine: 'WR #{{rank}}/{{total}} · {{winRate}} · {{pickRate}} pick'

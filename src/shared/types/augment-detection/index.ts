@@ -25,6 +25,8 @@ export interface AugmentTencentStats {
   pickRate: number | null
   winRank: number | null
   pickRank: number | null
+  /** How many augments Tencent ranks, i.e. the denominator of `winRank`. */
+  totalAugments: number
   /** Whether Tencent lists this augment among the current champion's best augments. */
   isChampionTopPick: boolean
 }

@@ -36,6 +36,10 @@ export class AugmentDetectionRenderer implements IAkariShardInitDispose {
     return this._context.settingUtils.set(AUGMENT_DETECTION_MAIN_NAMESPACE, 'enabled', value)
   }
 
+  setOverlayEnabled(value: boolean) {
+    return this._context.settingUtils.set(AUGMENT_DETECTION_MAIN_NAMESPACE, 'overlayEnabled', value)
+  }
+
   setOcrLanguage(value: AugmentOcrLanguage) {
     return this._context.settingUtils.set(AUGMENT_DETECTION_MAIN_NAMESPACE, 'ocrLanguage', value)
   }

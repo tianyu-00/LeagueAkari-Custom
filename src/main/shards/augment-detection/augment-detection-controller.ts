@@ -49,6 +49,7 @@ export class AugmentDetectionController {
           this._startPolling()
         } else {
           this._stopPolling()
+          this._context.state.setOverlayVisible(false)
           this._context.state.setStatus(enabled ? 'idle' : 'disabled')
           this._lastFingerprints = []
         }
@@ -150,6 +151,7 @@ export class AugmentDetectionController {
         : undefined
 
       if (!selectionVisible && !force) {
+        state.setOverlayVisible(false)
         state.setStatus('idle')
         this._lastFingerprints = []
         return { result: null, previewImage }
@@ -234,6 +236,7 @@ export class AugmentDetectionController {
       this._lastFingerprints = fingerprints
       state.setStatus('detected')
       state.setLastResult(result)
+      state.setOverlayVisible(selectionVisible)
       return { result, previewImage }
     } finally {
       this._isScanning = false

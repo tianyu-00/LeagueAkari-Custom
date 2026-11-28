@@ -8,7 +8,9 @@ import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
 import { MobxUtilsMain } from '../mobx-utils'
 import { SettingFactoryMain } from '../setting-factory'
 import { SetterSettingService } from '../setting-factory/setter-setting-service'
+import { WindowManagerMain } from '../window-manager'
 import { AugmentDetectionController } from './augment-detection-controller'
+import { AugmentOverlayController } from './augment-overlay-controller'
 import { AUGMENT_DETECTION_MAIN_NAMESPACE, type AugmentDetectionMainContext } from './context'
 import { AugmentDetectionIpcHandlers } from './ipc-handlers'
 import { AugmentDetectionSettings, AugmentDetectionState } from './state'
@@ -24,6 +26,7 @@ export class AugmentDetectionMain implements IAkariShardInitDispose {
   private readonly _settingService: SetterSettingService<AugmentDetectionSettings>
   private readonly _context: AugmentDetectionMainContext
   private readonly _controller: AugmentDetectionController
+  private readonly _overlayController: AugmentOverlayController
   private readonly _ipcHandlers: AugmentDetectionIpcHandlers
 
   constructor(
@@ -31,6 +34,7 @@ export class AugmentDetectionMain implements IAkariShardInitDispose {
     private readonly _leagueClient: LeagueClientMain,
     private readonly _ipc: AkariIpcMain,
     private readonly _mobxUtils: MobxUtilsMain,
+    private readonly _windowManager: WindowManagerMain,
     _loggerFactory: LoggerFactoryMain,
     _settingFactory: SettingFactoryMain
   ) {
@@ -39,6 +43,7 @@ export class AugmentDetectionMain implements IAkariShardInitDispose {
       AugmentDetectionMain.id,
       {
         enabled: { default: this.settings.enabled, schema: z.boolean() },
+        overlayEnabled: { default: this.settings.overlayEnabled, schema: z.boolean() },
         ocrLanguage: {
           default: this.settings.ocrLanguage,
           schema: z.enum(['auto', 'chi_sim', 'eng'])
@@ -54,11 +59,13 @@ export class AugmentDetectionMain implements IAkariShardInitDispose {
       logger: this._logger,
       ipc: this._ipc,
       mobxUtils: this._mobxUtils,
+      windowManager: this._windowManager,
       settings: this.settings,
       settingService: this._settingService,
       state: this.state
     }
     this._controller = new AugmentDetectionController(this._context)
+    this._overlayController = new AugmentOverlayController(this._context)
     this._ipcHandlers = new AugmentDetectionIpcHandlers(this._context, this._controller)
   }
 
@@ -68,15 +75,18 @@ export class AugmentDetectionMain implements IAkariShardInitDispose {
     this._mobxUtils.propSync(AugmentDetectionMain.id, 'state', this.state, [
       'status',
       'errorMessage',
-      'lastResult'
+      'lastResult',
+      'overlayVisible'
     ])
     this._mobxUtils.propSync(AugmentDetectionMain.id, 'settings', this.settings, [
       'enabled',
+      'overlayEnabled',
       'ocrLanguage'
     ])
 
     this._ipcHandlers.register()
     this._controller.watch()
+    this._overlayController.watch()
   }
 
   async onDispose() {

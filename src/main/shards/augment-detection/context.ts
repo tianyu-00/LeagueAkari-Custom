@@ -4,6 +4,7 @@ import type { LeagueClientMain } from '../league-client'
 import type { AkariLogger } from '../logger-factory'
 import type { MobxUtilsMain } from '../mobx-utils'
 import type { SetterSettingService } from '../setting-factory/setter-setting-service'
+import type { WindowManagerMain } from '../window-manager'
 import type { AugmentDetectionSettings, AugmentDetectionState } from './state'
 
 export const AUGMENT_DETECTION_MAIN_NAMESPACE = 'augment-detection-main'
@@ -18,6 +19,7 @@ export interface AugmentDetectionMainContext {
   logger: AkariLogger
   ipc: AkariIpcMain
   mobxUtils: MobxUtilsMain
+  windowManager: WindowManagerMain
   settings: AugmentDetectionSettings
   settingService: SetterSettingService<AugmentDetectionSettings>
   state: AugmentDetectionState
