@@ -85,6 +85,25 @@
       </NTooltip>
     </HorizontalExpand>
 
+    <!-- augment detection quick menu -->
+    <NPopover
+      trigger="click"
+      placement="bottom-end"
+      :z-index="TITLE_BAR_TOOLTIP_Z_INDEX"
+      :show-arrow="false"
+    >
+      <template #trigger>
+        <div class="common-button-outer">
+          <NBadge dot type="success" :show="ads.settings.enabled" :offset="[-4, 4]">
+            <div class="common-button-inner">
+              <NIcon><ScanOutline /></NIcon>
+            </div>
+          </NBadge>
+        </div>
+      </template>
+      <AugmentQuickMenu />
+    </NPopover>
+
     <!-- theme selector -->
     <NDropdown
       trigger="click"
@@ -108,6 +127,7 @@
 <script setup lang="ts">
 import HorizontalExpand from '@renderer-shared/components/HorizontalExpand.vue'
 import { useInstance } from '@renderer-shared/shards'
+import { useAugmentDetectionStore } from '@renderer-shared/shards/augment-detection/store'
 import { useAkariApiStore } from '@renderer-shared/shards/akari-api/store'
 import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
@@ -128,7 +148,7 @@ import {
 } from '@shared/types/app-theme'
 import { ChartLineData, Checkmark, Notification } from '@vicons/carbon'
 import { Window24Filled } from '@vicons/fluent'
-import { ColorPaletteOutline, LogoGithub } from '@vicons/ionicons5'
+import { ColorPaletteOutline, LogoGithub, ScanOutline } from '@vicons/ionicons5'
 import { useTranslation } from 'i18next-vue'
 import { NBadge, NButton, NDropdown, NIcon, NPopover, NTag, NTooltip } from 'naive-ui'
 import { DropdownMixedOption } from 'naive-ui/es/dropdown/src/interface'
@@ -137,8 +157,11 @@ import { computed, h, ref } from 'vue'
 import { SimpleNotificationsRenderer } from '@main-window/shards/simple-notifications'
 import { useSimpleNotificationsStore } from '@main-window/shards/simple-notifications/store'
 
+import AugmentQuickMenu from './AugmentQuickMenu.vue'
+
 const { t } = useTranslation()
 
+const ads = useAugmentDetectionStore()
 const mws = useMainWindowStore()
 const aws = useAuxWindowStore()
 const ows = useOpggWindowStore()

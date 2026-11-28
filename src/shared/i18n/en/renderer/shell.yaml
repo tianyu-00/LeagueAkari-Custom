@@ -142,6 +142,22 @@ titlebar:
     github: Project GitHub
     auxWindow: Auxiliary Window
     opggWindow: Champion Data
+    augmentQuickMenu:
+      title: Augment Overlay
+      enabled: Auto-detect in game
+      overlay: Show overlay
+      language: OCR language
+      captureNow: Capture now
+      languages:
+        auto: Auto (by client)
+        chi_sim: Chinese
+        eng: English
+      status:
+        disabled: Off
+        idle: Waiting
+        scanning: Scanning
+        detected: Detected
+        error: Error
     backgroundTasks: Background Tasks
     themeSelector:
       title: Theme Palette

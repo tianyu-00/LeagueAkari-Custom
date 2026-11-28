@@ -141,6 +141,22 @@ titlebar:
     github: 项目主页
     auxWindow: 小窗口
     opggWindow: 英雄数据
+    augmentQuickMenu:
+      title: 强化符文覆盖层
+      enabled: 游戏中自动识别
+      overlay: 显示覆盖层
+      language: OCR 语言
+      captureNow: 立即识别
+      languages:
+        auto: 自动（跟随客户端）
+        chi_sim: 中文
+        eng: 英文
+      status:
+        disabled: 已关闭
+        idle: 等待中
+        scanning: 识别中
+        detected: 已识别
+        error: 出错
     backgroundTasks: 后台任务
     themeSelector:
       title: 主题配色
