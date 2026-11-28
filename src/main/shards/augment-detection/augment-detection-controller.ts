@@ -32,6 +32,8 @@ const OCR_SCALE_MULTIPLIERS = [1, 2, 3]
 /** Width of the cheap probe frame; wide enough to sample the card body and title regions. */
 const PROBE_WIDTH = 640
 const PREVIEW_WIDTH = 960
+/** How long a manual capture keeps the overlay on screen when no game is polling. */
+const PREVIEW_OVERLAY_MS = 8000
 
 export class AugmentDetectionController {
   private readonly _capture = new AugmentCaptureExecutor()
@@ -39,6 +41,7 @@ export class AugmentDetectionController {
   private readonly _statsLoader: AugmentStatsLoader
 
   private _timer: NodeJS.Timeout | null = null
+  private _previewTimer: NodeJS.Timeout | null = null
   private _isScanning = false
   private _lastFingerprints: number[] = []
   private _nameIndex: AugmentNameIndex | null = null
@@ -70,13 +73,41 @@ export class AugmentDetectionController {
 
   async dispose() {
     this._stopPolling()
+    this._clearPreviewTimer()
     await this._ocr.dispose()
   }
 
   /** Debug entry point: captures right now, ignores the selection-frame check, returns a preview. */
   async captureNow(): Promise<AugmentDetectionDebugCapture> {
     const { result, previewImage } = await this._scan({ force: true })
+    this._schedulePreviewHide()
     return { result: result!, previewImage: previewImage! }
+  }
+
+  /**
+   * A manual capture shows the overlay too. Polling is not running outside a game, so nothing
+   * else would ever hide it again; take it down after a few seconds unless polling owns it.
+   */
+  private _schedulePreviewHide() {
+    this._clearPreviewTimer()
+    if (this._timer) {
+      return
+    }
+
+    this._previewTimer = setTimeout(() => {
+      this._previewTimer = null
+      if (!this._timer) {
+        this._context.state.setOverlayVisible(false)
+        this._context.state.setStatus(this._context.settings.enabled ? 'idle' : 'disabled')
+      }
+    }, PREVIEW_OVERLAY_MS)
+  }
+
+  private _clearPreviewTimer() {
+    if (this._previewTimer) {
+      clearTimeout(this._previewTimer)
+      this._previewTimer = null
+    }
   }
 
   private _startPolling() {
