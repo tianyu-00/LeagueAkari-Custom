@@ -216,22 +216,6 @@ function useHasAutoChampConfig(): AutoChampConfigCheckFn {
   }
 }
 
-/** Fills the sections the Mayhem build lacks (empty or missing) with those of the ARAM build. */
-function mergeAramBuild(
-  mayhem: OpggChampionBuildResponse,
-  aram: OpggChampionBuildResponse
-): OpggChampionBuildResponse {
-  const data: Record<string, unknown> = { ...mayhem.data }
-  for (const [key, value] of Object.entries(aram.data)) {
-    const current = data[key]
-    const isEmpty = current == null || (Array.isArray(current) && current.length === 0)
-    if (isEmpty && value != null) {
-      data[key] = value
-    }
-  }
-  return { ...mayhem, data: data as unknown as OpggChampionBuildResponse['data'] }
-}
-
 export function provideOpgg() {
   const og = useInstance(OpggRenderer)
   const championData = useInstance(ChampionDataRenderer)
@@ -489,28 +473,6 @@ export function provideOpgg() {
           details,
           toChampionDataMode(targetMode)
         )
-
-        // The Mayhem data only has augments; borrow the ARAM build (spells, runes, items, skills)
-        // so the view is complete and auto-apply has something to apply.
-        if (updatedKiwiAugmentsData && updatedChampionData) {
-          try {
-            const aramResult = await queueKeeper.add(
-              'default',
-              'champion-data-load-aram-build',
-              ({ signal }) =>
-                championData.loadDetails({ source: targetSource, mode: 'aram' }, targetChampionId, {
-                  signal
-                }),
-              { tags: ['opgg-group'] }
-            )
-            updatedChampionData = mergeAramBuild(
-              updatedChampionData,
-              toOpggChampionDetailsViewModel(unwrapResult(aramResult, generation))
-            )
-          } catch {
-            // the augment tiers are still useful without the build sections
-          }
-        }
       }
 
       if (generation !== updateGeneration) return false
@@ -745,6 +707,7 @@ export function provideOpgg() {
 
       let mode0 = mode.value
       let isUnsupportedMode = false
+      let isMayhem = false
 
       switch (active.gameMode) {
         case 'CLASSIC':
@@ -755,6 +718,7 @@ export function provideOpgg() {
           position.value = 'none'
           break
         case 'KIWI':
+          isMayhem = true
           mode0 = 'aram_mayhem'
           position.value = 'none'
           break
@@ -829,6 +793,7 @@ export function provideOpgg() {
         }
 
         if (
+          !isMayhem && // Mayhem has no rune page
           !active.hasAutoRunesConfig &&
           runes &&
           runes[0] &&

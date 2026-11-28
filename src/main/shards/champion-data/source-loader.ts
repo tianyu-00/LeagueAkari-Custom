@@ -38,6 +38,12 @@ const UNIFIED_TO_OPGG_POSITION: Readonly<Record<ChampionDataPosition, PositionTy
   none: 'none'
 }
 
+const MAYHEM_ITEM_ID_OFFSET = 770000
+
+function normalizeMayhemItemId(id: number) {
+  return id >= MAYHEM_ITEM_ID_OFFSET ? id - MAYHEM_ITEM_ID_OFFSET : id
+}
+
 export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
   constructor(
     private readonly _logger: AkariLogger,
@@ -131,6 +137,44 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
     })
   }
 
+  /**
+   * The Mayhem-specific build (spells, items, skills; Mayhem has no rune page) lives under the
+   * `aram_mayhem_classic` build endpoint. Optional: the augment tiers are still useful without it.
+   */
+  private async _loadOpggMayhemBuild(
+    championId: number,
+    options: ChampionDataLoadOptions
+  ): Promise<ChampionDataDetails | null> {
+    try {
+      const response = await this._opggApi.getChampion(
+        'global',
+        'aram_mayhem_classic',
+        championId,
+        null,
+        { signal: options.signal }
+      )
+      const data = response.data.data
+      // Mayhem item ids carry a 77 prefix (773031 is item 3031); normalise them to real item ids.
+      const normalizeItems = <T extends { ids: number[] }>(items: T[] | undefined) =>
+        (items ?? []).map((item) => ({ ...item, ids: item.ids.map(normalizeMayhemItemId) }))
+      const normalized = {
+        ...response.data,
+        data: {
+          ...data,
+          starter_items: normalizeItems(data.starter_items),
+          boots: normalizeItems(data.boots),
+          core_items: normalizeItems(data.core_items),
+          last_items: normalizeItems(data.last_items),
+          prism_items: normalizeItems(data.prism_items)
+        }
+      }
+      return adaptOpggChampionDetails(normalized, { mode: 'aram', position: 'none' })
+    } catch (error) {
+      this._logger.warn(`OP.GG Mayhem build failed: ${formatError(error)}`)
+      return null
+    }
+  }
+
   private async _loadOpggDetails(
     query: ChampionDataQuery,
     championId: number,
@@ -142,7 +186,11 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
         this._opggApi.getAramMayhemChampionAugments(championId, options)
       ])
       const tierItem = tiers.data.data.find((item) => item.champion_id === championId)
-      return tierItem ? adaptOpggMayhemDetails(tierItem, augments.data, { dataDate: null }) : null
+      if (!tierItem) return null
+
+      const details = adaptOpggMayhemDetails(tierItem, augments.data, { dataDate: null })
+      const build = await this._loadOpggMayhemBuild(championId, options)
+      return build ? { ...details, sections: { ...build.sections, ...details.sections } } : details
     }
 
     const region = (query.region ?? 'global') as RegionType
