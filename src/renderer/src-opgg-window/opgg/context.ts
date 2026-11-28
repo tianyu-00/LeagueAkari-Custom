@@ -707,7 +707,6 @@ export function provideOpgg() {
 
       let mode0 = mode.value
       let isUnsupportedMode = false
-      let isMayhem = false
 
       switch (active.gameMode) {
         case 'CLASSIC':
@@ -718,8 +717,9 @@ export function provideOpgg() {
           position.value = 'none'
           break
         case 'KIWI':
-          isMayhem = true
-          mode0 = 'aram_mayhem'
+          // Mayhem games use the ARAM build data (augments + spells + runes + items); the
+          // augments-only 'aram_mayhem' overview has nothing to auto-apply.
+          mode0 = 'aram'
           position.value = 'none'
           break
         case 'CHERRY':
@@ -784,7 +784,6 @@ export function provideOpgg() {
         const runes = champion.value?.data.runes
 
         if (
-          !isMayhem &&
           !active.hasAutoSpellsConfig &&
           summonerSpells &&
           summonerSpells[0] &&
@@ -794,7 +793,6 @@ export function provideOpgg() {
         }
 
         if (
-          !isMayhem &&
           !active.hasAutoRunesConfig &&
           runes &&
           runes[0] &&
