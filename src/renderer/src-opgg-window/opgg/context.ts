@@ -216,6 +216,22 @@ function useHasAutoChampConfig(): AutoChampConfigCheckFn {
   }
 }
 
+/** Fills the sections the Mayhem build lacks (empty or missing) with those of the ARAM build. */
+function mergeAramBuild(
+  mayhem: OpggChampionBuildResponse,
+  aram: OpggChampionBuildResponse
+): OpggChampionBuildResponse {
+  const data: Record<string, unknown> = { ...mayhem.data }
+  for (const [key, value] of Object.entries(aram.data)) {
+    const current = data[key]
+    const isEmpty = current == null || (Array.isArray(current) && current.length === 0)
+    if (isEmpty && value != null) {
+      data[key] = value
+    }
+  }
+  return { ...mayhem, data: data as unknown as OpggChampionBuildResponse['data'] }
+}
+
 export function provideOpgg() {
   const og = useInstance(OpggRenderer)
   const championData = useInstance(ChampionDataRenderer)
@@ -256,8 +272,6 @@ export function provideOpgg() {
   const champion = shallowRef<OpggChampionBuildResponse | null>(null)
 
   const kiwiAugments = shallowRef<OpggAramMayhemChampionAugmentsResponse | null>(null)
-  // Mayhem games show the ARAM build plus the Mayhem augment tiers in one view.
-  const includeMayhemAugments = ref(false)
   const effectiveSource = ref<ChampionDataSourceId | null>(null)
   const fallbackReason = ref<ChampionDataFallbackReason | null>(null)
   const isDataUnavailable = ref(false)
@@ -354,7 +368,6 @@ export function provideOpgg() {
     position?: PositionType
     force?: boolean
   }) => {
-    const wantMayhemAugments = includeMayhemAugments.value
     const generation = ++updateGeneration
     queueKeeper.cancelAll()
 
@@ -477,21 +490,25 @@ export function provideOpgg() {
           toChampionDataMode(targetMode)
         )
 
-        if (!updatedKiwiAugmentsData && wantMayhemAugments && targetMode === 'aram') {
-          const mayhemQuery: ChampionDataQuery = { source: targetSource, mode: 'aram_mayhem' }
+        // The Mayhem data only has augments; borrow the ARAM build (spells, runes, items, skills)
+        // so the view is complete and auto-apply has something to apply.
+        if (updatedKiwiAugmentsData && updatedChampionData) {
           try {
-            const mayhemResult = await queueKeeper.add(
+            const aramResult = await queueKeeper.add(
               'default',
-              'champion-data-load-mayhem-augments',
-              ({ signal }) => championData.loadDetails(mayhemQuery, targetChampionId, { signal }),
+              'champion-data-load-aram-build',
+              ({ signal }) =>
+                championData.loadDetails({ source: targetSource, mode: 'aram' }, targetChampionId, {
+                  signal
+                }),
               { tags: ['opgg-group'] }
             )
-            updatedKiwiAugmentsData = toOpggMayhemAugmentsViewModel(
-              unwrapResult(mayhemResult, generation),
-              'aram_mayhem'
+            updatedChampionData = mergeAramBuild(
+              updatedChampionData,
+              toOpggChampionDetailsViewModel(unwrapResult(aramResult, generation))
             )
           } catch {
-            // the build is still useful without the augment section
+            // the augment tiers are still useful without the build sections
           }
         }
       }
@@ -728,7 +745,6 @@ export function provideOpgg() {
 
       let mode0 = mode.value
       let isUnsupportedMode = false
-      includeMayhemAugments.value = active.gameMode === 'KIWI'
 
       switch (active.gameMode) {
         case 'CLASSIC':
@@ -739,9 +755,7 @@ export function provideOpgg() {
           position.value = 'none'
           break
         case 'KIWI':
-          // Mayhem games use the ARAM build data (spells + runes + items) and add the Mayhem
-          // augment tiers on top; the augments-only 'aram_mayhem' mode has nothing to auto-apply.
-          mode0 = 'aram'
+          mode0 = 'aram_mayhem'
           position.value = 'none'
           break
         case 'CHERRY':
