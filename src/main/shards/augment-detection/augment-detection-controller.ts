@@ -20,7 +20,8 @@ import { detectAugmentCardCount, getCardTitleRects, getTitleFingerprints } from 
 import { AUGMENT_DETECTION_POLL_INTERVAL, type AugmentDetectionMainContext } from './context'
 import { preprocessTitleStrip } from './title-strip'
 
-const OCR_UPSCALE = 3
+/** Title glyphs read best at about their 1440p size; scale smaller frames up to match it. */
+const OCR_REFERENCE_HEIGHT = 1440
 /** Width of the cheap probe frame; wide enough to sample the card body and title regions. */
 const PROBE_WIDTH = 640
 const PREVIEW_WIDTH = 960
@@ -192,10 +193,11 @@ export class AugmentDetectionController {
 
     const nameIndex = this._getNameIndex()
     const championId = this._getCurrentChampionId()
+    const ocrScale = Math.max(1, OCR_REFERENCE_HEIGHT / frame.height)
     const strips = getCardTitleRects(frame.width, frame.height, cardCount).map((rect) => {
       const strip = frame.image
         .crop(rect)
-        .resize({ width: rect.width * OCR_UPSCALE, quality: 'best' })
+        .resize({ width: Math.round(rect.width * ocrScale), quality: 'best' })
       const size = strip.getSize()
       const prepared = preprocessTitleStrip({
         data: strip.toBitmap(),

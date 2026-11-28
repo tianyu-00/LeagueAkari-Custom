@@ -31,10 +31,14 @@ const MIN_ACCEPT_MARGIN = 0.2
 
 /** Lower-cases and drops whitespace/punctuation (incl. full-width forms) that OCR drops or alters. */
 export function normalizeAugmentName(text: string) {
-  return text
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[\s\p{P}\p{S}]/gu, '')
+  return (
+    text
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[\s\p{P}\p{S}]/gu, '')
+      // glyphs the OCR model routinely confuses (rare 呜 is read as the common 鸣)
+      .replace(/呜/g, '鸣')
+  )
 }
 
 export function buildAugmentNameIndex(catalog: AugmentCatalogEntry[]): AugmentNameIndex {

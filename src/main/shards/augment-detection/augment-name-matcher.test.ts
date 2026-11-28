@@ -15,7 +15,8 @@ const index = buildAugmentNameIndex([
   { id: 6, name: '炼狱龙魂' },
   { id: 7, name: '海克斯科技龙魂' },
   { id: 8, name: '质变：黄金阶' },
-  { id: 9, name: '质变：黄金阶' }
+  { id: 9, name: '质变：黄金阶' },
+  { id: 10, name: '喂呜喂呜' }
 ])
 
 describe('matchAugmentName', () => {
@@ -42,6 +43,10 @@ describe('matchAugmentName', () => {
     const { match } = matchAugmentName('力型', index)
 
     expect(match).toBeNull()
+  })
+
+  it('matches 喂呜喂呜 even though the OCR model reads the rare 呜 as 鸣', () => {
+    expect(matchAugmentName('喂鸣喂鸣', index).match).toMatchObject({ augmentIds: [10] })
   })
 
   it('does not match unrelated or empty text', () => {
