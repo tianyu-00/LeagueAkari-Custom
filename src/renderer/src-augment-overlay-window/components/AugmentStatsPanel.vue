@@ -1,8 +1,10 @@
 <template>
   <div
-    class="box-border flex h-49 w-110 flex-col rounded-xl border-2 border-[#c8aa6e] bg-[#061012]/90 px-5 py-3 text-white"
+    class="box-border flex h-56 w-110 flex-col rounded-xl border-2 border-[#c8aa6e] bg-[#061012]/90 px-5 py-3 text-white"
   >
-    <div class="flex items-center gap-2">
+    <div class="truncate text-2xl leading-tight font-bold">{{ augmentName }}</div>
+
+    <div class="mt-1 flex items-center gap-2">
       <span class="text-xl font-medium text-[#8fb9d9]">OP.GG</span>
       <span
         v-if="opggTopPick"
@@ -53,6 +55,7 @@ import { useTranslation } from 'i18next-vue'
 import { computed } from 'vue'
 
 const props = defineProps<{
+  augmentName: string | null
   stats: AugmentCardStats
   championName: string | null
 }>()

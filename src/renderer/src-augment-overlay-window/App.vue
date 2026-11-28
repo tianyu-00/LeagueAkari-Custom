@@ -15,6 +15,7 @@
         <AugmentStatsPanel
           class="origin-top-left"
           :style="{ transform: `scale(${anchor.scale})` }"
+          :augment-name="result.cards[index].match?.name ?? null"
           :stats="result.cards[index].stats!"
           :champion-name="result.championName"
         />
@@ -33,9 +34,9 @@ import { computed } from 'vue'
 
 import AugmentStatsPanel from './components/AugmentStatsPanel.vue'
 
-// Panel size and its gap above the card, in 1440p design units (matches h-49 / w-110 in the panel).
+// Panel size and its gap above the card, in 1440p design units (matches h-56 / w-110 in the panel).
 const PANEL_WIDTH = 440
-const PANEL_HEIGHT = 196
+const PANEL_HEIGHT = 224
 const PANEL_GAP = 20
 
 const store = useAugmentDetectionStore()
