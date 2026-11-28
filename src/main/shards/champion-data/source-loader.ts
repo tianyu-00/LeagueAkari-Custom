@@ -38,12 +38,6 @@ const UNIFIED_TO_OPGG_POSITION: Readonly<Record<ChampionDataPosition, PositionTy
   none: 'none'
 }
 
-const MAYHEM_ITEM_ID_OFFSET = 770000
-
-function normalizeMayhemItemId(id: number) {
-  return id >= MAYHEM_ITEM_ID_OFFSET ? id - MAYHEM_ITEM_ID_OFFSET : id
-}
-
 export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
   constructor(
     private readonly _logger: AkariLogger,
@@ -138,37 +132,23 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
   }
 
   /**
-   * The Mayhem-specific build (spells, items, skills; Mayhem has no rune page) lives under the
-   * `aram_mayhem_classic` build endpoint. Optional: the augment tiers are still useful without it.
+   * OP.GG's "ARAM: Mayhem" build page shows the plain ARAM build (spells, items, skills) with the
+   * rune section hidden, so the Mayhem build comes from the `aram` endpoint. (The separate
+   * `aram_mayhem_classic` endpoint is the "Mayhem Classic" mode and is empty for many champions.)
+   * Optional: the augment tiers are still useful without it.
    */
   private async _loadOpggMayhemBuild(
     championId: number,
     options: ChampionDataLoadOptions
   ): Promise<ChampionDataDetails | null> {
     try {
-      const response = await this._opggApi.getChampion(
-        'global',
-        'aram_mayhem_classic',
-        championId,
-        null,
-        { signal: options.signal }
-      )
-      const data = response.data.data
-      // Mayhem item ids carry a 77 prefix (773031 is item 3031); normalise them to real item ids.
-      const normalizeItems = <T extends { ids: number[] }>(items: T[] | undefined) =>
-        (items ?? []).map((item) => ({ ...item, ids: item.ids.map(normalizeMayhemItemId) }))
-      const normalized = {
-        ...response.data,
-        data: {
-          ...data,
-          starter_items: normalizeItems(data.starter_items),
-          boots: normalizeItems(data.boots),
-          core_items: normalizeItems(data.core_items),
-          last_items: normalizeItems(data.last_items),
-          prism_items: normalizeItems(data.prism_items)
-        }
-      }
-      return adaptOpggChampionDetails(normalized, { mode: 'aram', position: 'none' })
+      const response = await this._opggApi.getChampion('global', 'aram', championId, null, {
+        signal: options.signal
+      })
+      const build = adaptOpggChampionDetails(response.data, { mode: 'aram', position: 'none' })
+      // Mayhem has no rune page; mirror the site and leave runes out.
+      const { runePages: _runePages, ...sections } = build.sections
+      return { ...build, sections }
     } catch (error) {
       this._logger.warn(`OP.GG Mayhem build failed: ${formatError(error)}`)
       return null
