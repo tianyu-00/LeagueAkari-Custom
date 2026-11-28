@@ -5,6 +5,7 @@ import { initializeNativeRuntime } from '@main/native'
 import { AkariApiMain } from '@main/shards/akari-api'
 import { AkariProtocolMain } from '@main/shards/akari-protocol'
 import { AppCommonMain } from '@main/shards/app-common'
+import { AugmentDetectionMain } from '@main/shards/augment-detection'
 import { AutoChampionConfigMain } from '@main/shards/auto-champ-config'
 import { AutoGameflowMain } from '@main/shards/auto-gameflow'
 import { AutoMiscMain } from '@main/shards/auto-misc'
@@ -343,6 +344,7 @@ export function bootstrap() {
     manager.use(InGameSendMain)
     manager.use(OngoingGameMain)
     manager.use(RespawnTimerMain)
+    manager.use(AugmentDetectionMain)
     manager.use(SavedPlayerMain)
     manager.use(SgpMain)
     manager.use(StatisticsMain)

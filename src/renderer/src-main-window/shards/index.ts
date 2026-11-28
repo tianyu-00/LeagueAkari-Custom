@@ -3,6 +3,7 @@ import { AkariApiRenderer } from '@renderer-shared/shards/akari-api'
 import { AkariNavigationRenderer } from '@renderer-shared/shards/akari-navigation'
 import { AkariProtocolRenderer } from '@renderer-shared/shards/akari-protocol'
 import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
+import { AugmentDetectionRenderer } from '@renderer-shared/shards/augment-detection'
 import { AutoChampConfigRenderer } from '@renderer-shared/shards/auto-champ-config'
 import { AutoGameflowRenderer } from '@renderer-shared/shards/auto-gameflow'
 import { AutoMiscRenderer } from '@renderer-shared/shards/auto-misc'
@@ -65,6 +66,7 @@ manager.use(OngoingGameRenderer)
 manager.use(PiniaMobxUtilsRenderer)
 manager.use(RendererDebugRenderer)
 manager.use(RespawnTimerRenderer)
+manager.use(AugmentDetectionRenderer)
 manager.use(RiotClientRenderer)
 manager.use(SavedPlayerRenderer)
 manager.use(SelfHostedLcuDataRenderer)

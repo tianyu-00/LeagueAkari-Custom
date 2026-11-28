@@ -14,6 +14,7 @@ import { ToolFilled } from '@vicons/antd'
 import {
   ArrowSync24Filled,
   DataUsage24Filled,
+  ScanCamera24Regular,
   DocumentText24Filled,
   Filter20Regular,
   Keyboard24Regular
@@ -22,6 +23,7 @@ import { computed } from 'vue'
 
 import TabbedPage, { TabConfig } from '@main-window/components/TabbedPage.vue'
 
+import AugmentDetectionTest from './AugmentDetectionTest.vue'
 import GameDataTest from './GameDataTest.vue'
 import KeyboardShortcutsTest from './KeyboardShortcutsTest.vue'
 import MarkdownTest from './MarkdownTest.vue'
@@ -52,6 +54,12 @@ const tabs = computed<TabConfig[]>(() => [
     name: '新过滤器',
     icon: Filter20Regular,
     component: MatchHistoryFiltersTest
+  },
+  {
+    key: 'augment-detection',
+    name: 'Augment Detection',
+    icon: ScanCamera24Regular,
+    component: AugmentDetectionTest
   },
   {
     key: 'keyboard-shortcuts',

@@ -1,0 +1,22 @@
+import type { AkariIpcMain } from '../ipc'
+import type { LeagueClientMain } from '../league-client'
+import type { AkariLogger } from '../logger-factory'
+import type { MobxUtilsMain } from '../mobx-utils'
+import type { SetterSettingService } from '../setting-factory/setter-setting-service'
+import type { AugmentDetectionSettings, AugmentDetectionState } from './state'
+
+export const AUGMENT_DETECTION_MAIN_NAMESPACE = 'augment-detection-main'
+
+/** How often the screen is probed for the selection frame while a game is in progress. */
+export const AUGMENT_DETECTION_POLL_INTERVAL = 1500
+
+export interface AugmentDetectionMainContext {
+  namespace: string
+  leagueClient: LeagueClientMain
+  logger: AkariLogger
+  ipc: AkariIpcMain
+  mobxUtils: MobxUtilsMain
+  settings: AugmentDetectionSettings
+  settingService: SetterSettingService<AugmentDetectionSettings>
+  state: AugmentDetectionState
+}

@@ -11,6 +11,8 @@ const MAIN_EXTERNALS = [
   'electron',
   'typeorm',
   'better-sqlite3',
+  'tesseract.js',
+  /^@tesseract\.js-data\//,
   /^league-akari-native-win32(?:\/.*)?$/
 ]
 

@@ -1,0 +1,218 @@
+import type {
+  AugmentCardDetection,
+  AugmentDetectionDebugCapture,
+  AugmentDetectionResult,
+  AugmentOcrLanguage
+} from '@shared/types/augment-detection'
+import { nativeImage } from 'electron'
+import { compareShallow } from 'mobx'
+
+import { AugmentCaptureExecutor } from './augment-capture-executor'
+import {
+  type AugmentNameIndex,
+  buildAugmentNameIndex,
+  matchAugmentName
+} from './augment-name-matcher'
+import { AugmentOcrExecutor, type OcrLanguage } from './augment-ocr-executor'
+import { getCardTitleRects, isAugmentSelectionVisible } from './card-layout'
+import { AUGMENT_DETECTION_POLL_INTERVAL, type AugmentDetectionMainContext } from './context'
+import { preprocessTitleStrip } from './title-strip'
+
+const OCR_UPSCALE = 3
+const PREVIEW_WIDTH = 960
+
+export class AugmentDetectionController {
+  private readonly _capture = new AugmentCaptureExecutor()
+  private readonly _ocr: AugmentOcrExecutor
+
+  private _timer: NodeJS.Timeout | null = null
+  private _isScanning = false
+  private _lastFingerprints: number[] = []
+  private _nameIndex: AugmentNameIndex | null = null
+  private _nameIndexSource: unknown = null
+
+  constructor(private readonly _context: AugmentDetectionMainContext) {
+    this._ocr = new AugmentOcrExecutor(_context.logger)
+  }
+
+  watch() {
+    const { leagueClient, mobxUtils, settings } = this._context
+
+    mobxUtils.reaction(
+      () => [settings.enabled, leagueClient.data.gameflow.phase] as const,
+      ([enabled, phase]) => {
+        if (enabled && phase === 'InProgress') {
+          this._startPolling()
+        } else {
+          this._stopPolling()
+          this._context.state.setStatus(enabled ? 'idle' : 'disabled')
+          this._lastFingerprints = []
+        }
+      },
+      { equals: compareShallow, fireImmediately: true }
+    )
+  }
+
+  async dispose() {
+    this._stopPolling()
+    await this._ocr.dispose()
+  }
+
+  /** Debug entry point: captures right now, ignores the selection-frame check, returns a preview. */
+  async captureNow(): Promise<AugmentDetectionDebugCapture> {
+    const { result, previewImage } = await this._scan({ force: true })
+    return { result: result!, previewImage: previewImage! }
+  }
+
+  private _startPolling() {
+    if (this._timer) {
+      return
+    }
+
+    this._context.logger.info('Augment detection polling started')
+    this._context.state.setStatus('idle')
+    this._timer = setInterval(() => void this._pollOnce(), AUGMENT_DETECTION_POLL_INTERVAL)
+  }
+
+  private _stopPolling() {
+    if (this._timer) {
+      clearInterval(this._timer)
+      this._timer = null
+      this._context.logger.info('Augment detection polling stopped')
+    }
+  }
+
+  private async _pollOnce() {
+    if (this._isScanning) {
+      return
+    }
+
+    try {
+      const { result } = await this._scan({ force: false })
+      if (result) {
+        this._context.state.setLastResult(result)
+      }
+    } catch (error) {
+      this._context.logger.warn(`Augment detection failed: ${(error as Error).message}`)
+      this._context.state.setStatus('error', (error as Error).message)
+    }
+  }
+
+  private _resolveLanguage(setting: AugmentOcrLanguage): OcrLanguage {
+    if (setting !== 'auto') {
+      return setting
+    }
+
+    return this._context.leagueClient.state.auth?.region === 'TENCENT' ? 'chi_sim' : 'eng'
+  }
+
+  private _getNameIndex() {
+    const augments = this._context.leagueClient.data.gameData.augments
+    if (this._nameIndexSource !== augments) {
+      this._nameIndex = buildAugmentNameIndex(
+        Object.values(augments).map((augment) => ({ id: augment.id, name: augment.nameTRA }))
+      )
+      this._nameIndexSource = augments
+    }
+
+    return this._nameIndex!
+  }
+
+  private async _scan({ force }: { force: boolean }) {
+    this._isScanning = true
+    const startedAt = Date.now()
+    const { state, settings } = this._context
+
+    try {
+      const frame = await this._capture.capturePrimaryDisplay()
+      const selectionVisible = isAugmentSelectionVisible(frame)
+      const language = this._resolveLanguage(settings.ocrLanguage)
+
+      const previewImage = force
+        ? `data:image/jpeg;base64,${frame.image
+            .resize({ width: PREVIEW_WIDTH })
+            .toJPEG(80)
+            .toString('base64')}`
+        : undefined
+
+      if (!selectionVisible && !force) {
+        state.setStatus('idle')
+        this._lastFingerprints = []
+        return { result: null, previewImage }
+      }
+
+      state.setStatus('scanning')
+
+      const nameIndex = this._getNameIndex()
+      const strips = getCardTitleRects(frame.width, frame.height).map((rect) => {
+        const strip = frame.image
+          .crop(rect)
+          .resize({ width: rect.width * OCR_UPSCALE, quality: 'best' })
+        const size = strip.getSize()
+        const prepared = preprocessTitleStrip({
+          data: strip.toBitmap(),
+          width: size.width,
+          height: size.height
+        })
+        const png = nativeImage
+          .createFromBitmap(prepared.bitmap, { width: size.width, height: size.height })
+          .toPNG()
+        return { prepared, png }
+      })
+
+      const fingerprints = strips.map((strip) => strip.prepared.fingerprint)
+      const unchanged =
+        this._lastFingerprints.length === fingerprints.length &&
+        fingerprints.every((value, i) => value === this._lastFingerprints[i])
+      if (!force && unchanged) {
+        state.setStatus('detected')
+        return { result: null, previewImage }
+      }
+
+      const cards: AugmentCardDetection[] = []
+      for (const [index, { prepared, png }] of strips.entries()) {
+        const titleImage = `data:image/png;base64,${png.toString('base64')}`
+
+        if (!prepared.hasText) {
+          cards.push({
+            index,
+            ocrText: '',
+            ocrConfidence: 0,
+            match: null,
+            candidates: [],
+            titleImage
+          })
+          continue
+        }
+
+        const { text, confidence } = await this._ocr.recognize(png, language)
+        const { match, candidates } = matchAugmentName(text, nameIndex)
+        cards.push({
+          index,
+          ocrText: text.replace(/\s/g, ''),
+          ocrConfidence: Math.round(confidence),
+          match,
+          candidates,
+          titleImage
+        })
+      }
+
+      const result: AugmentDetectionResult = {
+        capturedAt: startedAt,
+        screenWidth: frame.width,
+        screenHeight: frame.height,
+        selectionVisible,
+        cards,
+        durationMs: Date.now() - startedAt,
+        ocrLanguage: language
+      }
+
+      this._lastFingerprints = fingerprints
+      state.setStatus('detected')
+      state.setLastResult(result)
+      return { result, previewImage }
+    } finally {
+      this._isScanning = false
+    }
+  }
+}
