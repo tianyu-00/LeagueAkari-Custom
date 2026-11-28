@@ -10,6 +10,12 @@ describe('getAugmentCardAnchors', () => {
     ])
   })
 
+  it('centres four cards with the same spacing', () => {
+    expect(getAugmentCardAnchors(2560, 1440, 4).map((anchor) => anchor.centerX)).toEqual([
+      545, 1035, 1525, 2015
+    ])
+  })
+
   it('scales the card position with the vertical resolution', () => {
     const [left, , right] = getAugmentCardAnchors(1920, 1080)
 

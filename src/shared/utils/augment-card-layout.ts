@@ -8,8 +8,16 @@
  */
 export const AUGMENT_LAYOUT_REFERENCE_HEIGHT = 1440
 
-/** Horizontal offset of each card's centre from the screen centre. */
-export const AUGMENT_CARD_CENTER_OFFSETS_X = [-490, 0, 490] as const
+/** Distance between neighbouring card centres. Cards are always centred on the screen. */
+export const AUGMENT_CARD_SPACING = 490
+
+/** Card counts the game is known to offer; 4 happens sometimes (e.g. an extra choice). */
+export const AUGMENT_CARD_COUNTS = [4, 3] as const
+
+/** Horizontal offset of each card's centre from the screen centre, for a given card count. */
+export function getAugmentCardOffsetsX(count: number) {
+  return Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * AUGMENT_CARD_SPACING)
+}
 
 /** Top edge of the cards. */
 export const AUGMENT_CARD_TOP = 260
@@ -23,10 +31,14 @@ export interface AugmentCardAnchor {
   scale: number
 }
 
-export function getAugmentCardAnchors(width: number, height: number): AugmentCardAnchor[] {
+export function getAugmentCardAnchors(
+  width: number,
+  height: number,
+  count = 3
+): AugmentCardAnchor[] {
   const scale = height / AUGMENT_LAYOUT_REFERENCE_HEIGHT
 
-  return AUGMENT_CARD_CENTER_OFFSETS_X.map((offsetX) => ({
+  return getAugmentCardOffsetsX(count).map((offsetX) => ({
     centerX: width / 2 + offsetX * scale,
     top: AUGMENT_CARD_TOP * scale,
     scale

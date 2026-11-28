@@ -43,5 +43,7 @@ const store = useAugmentDetectionStore()
 const { width, height } = useWindowSize()
 
 const result = computed(() => store.lastResult)
-const anchors = computed(() => getAugmentCardAnchors(width.value, height.value))
+const anchors = computed(() =>
+  getAugmentCardAnchors(width.value, height.value, result.value?.cards.length ?? 3)
+)
 </script>

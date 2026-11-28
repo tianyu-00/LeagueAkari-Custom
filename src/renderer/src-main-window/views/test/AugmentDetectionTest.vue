@@ -38,7 +38,10 @@
         champion {{ result.championName ?? '(unknown)' }}
       </div>
 
-      <div class="grid grid-cols-1 gap-3 xl:grid-cols-3">
+      <div
+        class="grid grid-cols-1 gap-3 xl:[grid-template-columns:repeat(var(--card-count),minmax(0,1fr))]"
+        :style="{ '--card-count': result.cards.length }"
+      >
         <div
           v-for="card in result.cards"
           :key="card.index"

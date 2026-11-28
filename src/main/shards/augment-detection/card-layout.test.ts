@@ -1,6 +1,12 @@
+import { getAugmentCardOffsetsX } from '@shared/utils/augment-card-layout'
 import { describe, expect, it } from 'vitest'
 
-import { getCardTitleRects, getTitleFingerprints, isAugmentSelectionVisible } from './card-layout'
+import {
+  detectAugmentCardCount,
+  getCardTitleRects,
+  getTitleFingerprints,
+  isAugmentSelectionVisible
+} from './card-layout'
 
 function makeFrame(width: number, height: number, rgb: [number, number, number]) {
   const data = Buffer.alloc(width * height * 4)
@@ -70,5 +76,54 @@ describe('getTitleFingerprints', () => {
     expect(after[0]).toBe(before[0])
     expect(after[1]).not.toBe(before[1])
     expect(after[2]).toBe(before[2])
+  })
+})
+
+/** A bright frame with the dark card body painted only inside the given cards' lower area. */
+function makeCardsFrame(cardCount: number, paintedCardIndexes = [...Array(cardCount).keys()]) {
+  const width = 2560
+  const height = 1440
+  const frame = makeFrame(width, height, [200, 200, 200])
+
+  for (const index of paintedCardIndexes) {
+    const centerX = width / 2 + getAugmentCardOffsetsX(cardCount)[index]
+    for (let y = 780; y < 880; y += 1) {
+      for (let x = centerX - 200; x < centerX + 200; x += 1) {
+        const offset = (y * width + x) * 4
+        frame.data[offset] = 22
+        frame.data[offset + 1] = 19
+        frame.data[offset + 2] = 2
+      }
+    }
+  }
+
+  return frame
+}
+
+describe('detectAugmentCardCount', () => {
+  it('tells a 3-card screen from a 4-card screen', () => {
+    expect(detectAugmentCardCount(makeCardsFrame(3))).toBe(3)
+    expect(detectAugmentCardCount(makeCardsFrame(4))).toBe(4)
+  })
+
+  it('still recognises a 4-card screen when one card is hidden by a glow', () => {
+    expect(detectAugmentCardCount(makeCardsFrame(4, [0, 1, 3]))).toBe(4)
+  })
+
+  it('does not mistake a 3-card screen for a 4-card one', () => {
+    // the two middle cards of a 4-card layout overlap the outer gaps of a 3-card layout
+    expect(detectAugmentCardCount(makeCardsFrame(3, [0, 2]))).toBe(3)
+  })
+
+  it('finds nothing on a screen without cards', () => {
+    expect(detectAugmentCardCount(makeFrame(2560, 1440, [200, 200, 200]))).toBeNull()
+  })
+})
+
+describe('getCardTitleRects for four cards', () => {
+  it('centres four title regions on the screen with the same spacing', () => {
+    expect(getCardTitleRects(2560, 1440, 4).map((rect) => rect.x + rect.width / 2)).toEqual([
+      545, 1035, 1525, 2015
+    ])
   })
 })

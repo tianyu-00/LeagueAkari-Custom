@@ -1,6 +1,7 @@
 import {
-  AUGMENT_CARD_CENTER_OFFSETS_X as CARD_CENTER_OFFSETS_X,
-  AUGMENT_LAYOUT_REFERENCE_HEIGHT as REFERENCE_HEIGHT
+  AUGMENT_CARD_COUNTS,
+  AUGMENT_LAYOUT_REFERENCE_HEIGHT as REFERENCE_HEIGHT,
+  getAugmentCardOffsetsX
 } from '@shared/utils/augment-card-layout'
 
 // Title strip and probe points, in the same 1440p units as the shared card geometry.
@@ -25,10 +26,10 @@ export interface BgraBitmap {
   height: number
 }
 
-export function getCardTitleRects(width: number, height: number): Rect[] {
+export function getCardTitleRects(width: number, height: number, count = 3): Rect[] {
   const scale = height / REFERENCE_HEIGHT
 
-  return CARD_CENTER_OFFSETS_X.map((offsetX) => {
+  return getAugmentCardOffsetsX(count).map((offsetX) => {
     const centerX = width / 2 + offsetX * scale
     return {
       x: Math.round(centerX - TITLE_HALF_WIDTH * scale),
@@ -54,15 +55,11 @@ function isCardBodyColor(red: number, green: number, blue: number) {
   )
 }
 
-/**
- * Cheap check (a handful of pixel reads) of whether the three-card selection frame is on screen,
- * so the expensive OCR only runs when there is something to read.
- */
-export function isAugmentSelectionVisible({ data, width, height }: BgraBitmap) {
+/** Whether each of `count` evenly spaced cards shows the dark card body at the probe points. */
+function getCardBodyHits({ data, width, height }: BgraBitmap, count: number) {
   const scale = height / REFERENCE_HEIGHT
-  let cardsMatching = 0
 
-  for (const offsetX of CARD_CENTER_OFFSETS_X) {
+  return getAugmentCardOffsetsX(count).map((offsetX) => {
     const centerX = width / 2 + offsetX * scale
     let hits = 0
     let total = 0
@@ -85,20 +82,40 @@ export function isAugmentSelectionVisible({ data, width, height }: BgraBitmap) {
       }
     }
 
-    if (hits / total >= 0.65) {
-      cardsMatching += 1
+    return hits / total >= 0.65
+  })
+}
+
+/**
+ * Cheap check (a handful of pixel reads per layout) of which augment selection screen is on
+ * screen, so the expensive OCR only runs when there is something to read. Returns the number of
+ * cards (4 or 3), or null when no selection screen is up.
+ *
+ * Layouts are tried with the most cards first: the middle cards of a 4-card screen sit in the gaps
+ * of a 3-card layout, and vice versa, so only the right layout lights up nearly all its cards.
+ */
+export function detectAugmentCardCount(bitmap: BgraBitmap): number | null {
+  for (const count of AUGMENT_CARD_COUNTS) {
+    const matching = getCardBodyHits(bitmap, count).filter(Boolean).length
+    // tolerate one card hidden by a hover glow or overlap
+    if (matching >= count - 1 && matching >= 2) {
+      return count
     }
   }
 
-  return cardsMatching >= 2
+  return null
+}
+
+export function isAugmentSelectionVisible(bitmap: BgraBitmap) {
+  return detectAugmentCardCount(bitmap) !== null
 }
 
 /**
  * Cheap per-card fingerprint of the title region, computed straight from the (possibly low
  * resolution) frame. Changes when a title changes, e.g. after a reroll, without any OCR work.
  */
-export function getTitleFingerprints({ data, width, height }: BgraBitmap) {
-  return getCardTitleRects(width, height).map((rect) => {
+export function getTitleFingerprints({ data, width, height }: BgraBitmap, count = 3) {
+  return getCardTitleRects(width, height, count).map((rect) => {
     let hash = 2166136261
 
     for (let y = Math.max(0, rect.y); y < Math.min(height, rect.y + rect.height); y += 1) {

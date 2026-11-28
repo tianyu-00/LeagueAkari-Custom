@@ -16,7 +16,7 @@ import {
 } from './augment-name-matcher'
 import { AugmentOcrExecutor, type OcrLanguage } from './augment-ocr-executor'
 import { AugmentStatsLoader } from './augment-stats-loader'
-import { getCardTitleRects, getTitleFingerprints, isAugmentSelectionVisible } from './card-layout'
+import { detectAugmentCardCount, getCardTitleRects, getTitleFingerprints } from './card-layout'
 import { AUGMENT_DETECTION_POLL_INTERVAL, type AugmentDetectionMainContext } from './context'
 import { preprocessTitleStrip } from './title-strip'
 
@@ -143,26 +143,28 @@ export class AugmentDetectionController {
       if (force) {
         // Debug capture: full resolution, no frame check, with a preview image.
         const frame = await this._capture.capturePrimaryDisplay()
-        const selectionVisible = isAugmentSelectionVisible(frame)
+        const detectedCount = detectAugmentCardCount(frame)
         const previewImage = `data:image/jpeg;base64,${frame.image
           .resize({ width: PREVIEW_WIDTH })
           .toJPEG(80)
           .toString('base64')}`
         this._lastFingerprints = []
-        const result = await this._recognize(frame, selectionVisible)
+        // Without a recognised screen, read the usual three title regions anyway for debugging.
+        const result = await this._recognize(frame, detectedCount ?? 3, detectedCount !== null)
         return { result, previewImage }
       }
 
       // Stage 1: a tiny frame answers "is the selection screen up, and did a title change?".
       const probe = await this._capture.capturePrimaryDisplay({ maxWidth: PROBE_WIDTH })
-      if (!isAugmentSelectionVisible(probe)) {
+      const cardCount = detectAugmentCardCount(probe)
+      if (cardCount === null) {
         state.setOverlayVisible(false)
         state.setStatus('idle')
         this._lastFingerprints = []
         return { result: null, previewImage: undefined }
       }
 
-      const fingerprints = getTitleFingerprints(probe)
+      const fingerprints = getTitleFingerprints(probe, cardCount)
       const unchanged =
         this._lastFingerprints.length === fingerprints.length &&
         fingerprints.every((value, i) => value === this._lastFingerprints[i])
@@ -173,7 +175,7 @@ export class AugmentDetectionController {
 
       // Stage 2: first appearance or a changed title; take a full frame and read it.
       const frame = await this._capture.capturePrimaryDisplay()
-      const result = await this._recognize(frame, true)
+      const result = await this._recognize(frame, cardCount, true)
       this._lastFingerprints = fingerprints
       return { result, previewImage: undefined }
     } finally {
@@ -181,7 +183,7 @@ export class AugmentDetectionController {
     }
   }
 
-  private async _recognize(frame: CapturedFrame, selectionVisible: boolean) {
+  private async _recognize(frame: CapturedFrame, cardCount: number, selectionVisible: boolean) {
     const startedAt = Date.now()
     const { state, settings } = this._context
     const language = this._resolveLanguage(settings.ocrLanguage)
@@ -190,7 +192,7 @@ export class AugmentDetectionController {
 
     const nameIndex = this._getNameIndex()
     const championId = this._getCurrentChampionId()
-    const strips = getCardTitleRects(frame.width, frame.height).map((rect) => {
+    const strips = getCardTitleRects(frame.width, frame.height, cardCount).map((rect) => {
       const strip = frame.image
         .crop(rect)
         .resize({ width: rect.width * OCR_UPSCALE, quality: 'best' })
