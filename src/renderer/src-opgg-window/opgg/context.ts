@@ -256,6 +256,8 @@ export function provideOpgg() {
   const champion = shallowRef<OpggChampionBuildResponse | null>(null)
 
   const kiwiAugments = shallowRef<OpggAramMayhemChampionAugmentsResponse | null>(null)
+  // Mayhem games show the ARAM build plus the Mayhem augment tiers in one view.
+  const includeMayhemAugments = ref(false)
   const effectiveSource = ref<ChampionDataSourceId | null>(null)
   const fallbackReason = ref<ChampionDataFallbackReason | null>(null)
   const isDataUnavailable = ref(false)
@@ -352,6 +354,7 @@ export function provideOpgg() {
     position?: PositionType
     force?: boolean
   }) => {
+    const wantMayhemAugments = includeMayhemAugments.value
     const generation = ++updateGeneration
     queueKeeper.cancelAll()
 
@@ -473,6 +476,24 @@ export function provideOpgg() {
           details,
           toChampionDataMode(targetMode)
         )
+
+        if (!updatedKiwiAugmentsData && wantMayhemAugments && targetMode === 'aram') {
+          const mayhemQuery: ChampionDataQuery = { source: targetSource, mode: 'aram_mayhem' }
+          try {
+            const mayhemResult = await queueKeeper.add(
+              'default',
+              'champion-data-load-mayhem-augments',
+              ({ signal }) => championData.loadDetails(mayhemQuery, targetChampionId, { signal }),
+              { tags: ['opgg-group'] }
+            )
+            updatedKiwiAugmentsData = toOpggMayhemAugmentsViewModel(
+              unwrapResult(mayhemResult, generation),
+              'aram_mayhem'
+            )
+          } catch {
+            // the build is still useful without the augment section
+          }
+        }
       }
 
       if (generation !== updateGeneration) return false
@@ -707,6 +728,7 @@ export function provideOpgg() {
 
       let mode0 = mode.value
       let isUnsupportedMode = false
+      includeMayhemAugments.value = active.gameMode === 'KIWI'
 
       switch (active.gameMode) {
         case 'CLASSIC':
@@ -717,8 +739,8 @@ export function provideOpgg() {
           position.value = 'none'
           break
         case 'KIWI':
-          // Mayhem games use the ARAM build data (augments + spells + runes + items); the
-          // augments-only 'aram_mayhem' overview has nothing to auto-apply.
+          // Mayhem games use the ARAM build data (spells + runes + items) and add the Mayhem
+          // augment tiers on top; the augments-only 'aram_mayhem' mode has nothing to auto-apply.
           mode0 = 'aram'
           position.value = 'none'
           break
