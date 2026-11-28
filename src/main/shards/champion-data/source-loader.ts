@@ -132,8 +132,9 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
   }
 
   /**
-   * OP.GG's "ARAM: Mayhem" build page shows the plain ARAM build (spells, items, skills) with the
-   * rune section hidden, so the Mayhem build comes from the `aram` endpoint. (The separate
+   * OP.GG's "ARAM: Mayhem" build page shows the ARAM build (spells, items, skills) for the
+   * emerald+ tier with the rune section hidden, so the Mayhem build comes from the `aram` endpoint
+   * at `emerald_plus` (verified: the site's core builds match it exactly). (The separate
    * `aram_mayhem_classic` endpoint is the "Mayhem Classic" mode and is empty for many champions.)
    * Optional: the augment tiers are still useful without it.
    */
@@ -142,9 +143,17 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
     options: ChampionDataLoadOptions
   ): Promise<ChampionDataDetails | null> {
     try {
-      const response = await this._opggApi.getChampion('global', 'aram', championId, null, {
+      let response = await this._opggApi.getChampion('global', 'aram', championId, null, {
+        tier: 'emerald_plus',
         signal: options.signal
       })
+      // A rarely played champion can have no emerald+ sample; fall back to all ranks.
+      const emerald = response.data.data
+      if (!emerald.summoner_spells?.length && !emerald.core_items?.length) {
+        response = await this._opggApi.getChampion('global', 'aram', championId, null, {
+          signal: options.signal
+        })
+      }
       const build = adaptOpggChampionDetails(response.data, { mode: 'aram', position: 'none' })
       // Mayhem has no rune page; mirror the site and leave runes out.
       const { runePages: _runePages, ...sections } = build.sections
