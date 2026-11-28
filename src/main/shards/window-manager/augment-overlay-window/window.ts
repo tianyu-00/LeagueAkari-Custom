@@ -95,7 +95,8 @@ export class AkariAugmentOverlayWindow extends BaseAkariWindow<
     this._window.setBounds(screen.getPrimaryDisplay().bounds)
     this._window.setSkipTaskbar(true)
     this._window.setAlwaysOnTop(true, 'screen-saver', 1)
-    this._window.setIgnoreMouseEvents(true, { forward: true })
+    // No `forward`: the overlay never needs mouse input, and forwarding installs a mouse hook.
+    this._window.setIgnoreMouseEvents(true)
   }
 
   override async onInit() {
