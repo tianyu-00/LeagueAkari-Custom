@@ -11,6 +11,13 @@ function toUnpackedPath(filePath: string) {
   return filePath.replace('app.asar', 'app.asar.unpacked')
 }
 
+function resolveWorkerPath() {
+  const packageJson = require.resolve('tesseract.js/package.json')
+  return toUnpackedPath(
+    path.join(path.dirname(packageJson), 'src', 'worker-script', 'node', 'index.js')
+  )
+}
+
 function resolveLanguageDirectory(language: OcrLanguage) {
   const packageJson = require.resolve(`@tesseract.js-data/${language}/package.json`)
   return toUnpackedPath(path.join(path.dirname(packageJson), '4.0.0_best_int'))
@@ -52,6 +59,7 @@ export class AugmentOcrExecutor {
 
     this._logger.info(`Starting OCR worker (${language})`)
     this._pending = createWorker(language, 1, {
+      workerPath: resolveWorkerPath(),
       langPath: resolveLanguageDirectory(language),
       cachePath: path.join(app.getPath('userData'), 'ocr-cache'),
       gzip: true

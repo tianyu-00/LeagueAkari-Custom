@@ -41,8 +41,9 @@ afterSign: ./scripts/macos/ensure-codesign.cjs
 
 asarUnpack:
   - resources/**
-  - node_modules/tesseract.js/**
-  - node_modules/tesseract.js-core/**
+  # OCR runs in a worker thread, which cannot be started from inside app.asar. The worker resolves
+  # its own dependencies from the unpacked folder, so unpack tesseract.js and its dependency tree.
+  - node_modules/{tesseract.js,tesseract.js-core,bmp-js,idb-keyval,is-url,node-fetch,whatwg-url,tr46,webidl-conversions,opencollective-postinstall,regenerator-runtime,wasm-feature-detect,zlibjs}/**
   - node_modules/@tesseract.js-data/**
 win:
   target:
