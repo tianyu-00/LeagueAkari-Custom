@@ -11,6 +11,7 @@ import { AugmentCaptureExecutor } from './augment-capture-executor'
 import {
   type AugmentNameIndex,
   buildAugmentNameIndex,
+  inferOcrLanguageFromNames,
   matchAugmentName
 } from './augment-name-matcher'
 import { AugmentOcrExecutor, type OcrLanguage } from './augment-ocr-executor'
@@ -103,7 +104,8 @@ export class AugmentDetectionController {
       return setting
     }
 
-    return this._context.leagueClient.state.auth?.region === 'TENCENT' ? 'chi_sim' : 'eng'
+    const augments = this._context.leagueClient.data.gameData.augments
+    return inferOcrLanguageFromNames(Object.values(augments).map((augment) => augment.nameTRA))
   }
 
   private _getNameIndex() {

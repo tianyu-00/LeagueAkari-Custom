@@ -9,6 +9,23 @@ export interface AugmentNameIndex {
   entries: { normalized: string; name: string; augmentIds: number[] }[]
 }
 
+const CJK_PATTERN = /[\u3400-\u9fff]/u
+
+/**
+ * The client's augment names are in the client's language, which is what the card titles are
+ * rendered in too. Detect Chinese from the names instead of the account region, since Chinese
+ * clients also exist outside the Tencent region.
+ */
+export function inferOcrLanguageFromNames(names: string[]): 'chi_sim' | 'eng' {
+  const sample = names.filter(Boolean).slice(0, 100)
+  if (sample.length === 0) {
+    return 'eng'
+  }
+
+  const cjkCount = sample.filter((name) => CJK_PATTERN.test(name)).length
+  return cjkCount / sample.length > 0.5 ? 'chi_sim' : 'eng'
+}
+
 const MIN_ACCEPT_SCORE = 0.5
 const MIN_ACCEPT_MARGIN = 0.2
 

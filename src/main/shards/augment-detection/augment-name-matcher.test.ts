@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildAugmentNameIndex, matchAugmentName } from './augment-name-matcher'
+import {
+  buildAugmentNameIndex,
+  inferOcrLanguageFromNames,
+  matchAugmentName
+} from './augment-name-matcher'
 
 const index = buildAugmentNameIndex([
   { id: 1, name: '超坚定风采' },
@@ -48,5 +52,21 @@ describe('matchAugmentName', () => {
   it('does not mistake one dragon soul for the other', () => {
     expect(matchAugmentName('炼狱龙魂', index).match?.augmentIds).toEqual([6])
     expect(matchAugmentName('海克斯科技龙魂', index).match?.augmentIds).toEqual([7])
+  })
+})
+
+describe('inferOcrLanguageFromNames', () => {
+  it('picks Chinese for a Chinese augment catalog regardless of region', () => {
+    expect(inferOcrLanguageFromNames(['加速巫术', '尖端发明家', 'Q 强化'])).toBe('chi_sim')
+  })
+
+  it('picks English for an English catalog', () => {
+    expect(inferOcrLanguageFromNames(['Quest: Steel Your Heart', 'Firebrand', 'Dive Bomber'])).toBe(
+      'eng'
+    )
+  })
+
+  it('falls back to English when the catalog is not loaded yet', () => {
+    expect(inferOcrLanguageFromNames([])).toBe('eng')
   })
 })
