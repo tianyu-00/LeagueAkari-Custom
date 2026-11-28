@@ -9,8 +9,8 @@ import type { AugmentDetectionSettings, AugmentDetectionState } from './state'
 
 export const AUGMENT_DETECTION_MAIN_NAMESPACE = 'augment-detection-main'
 
-/** How often the screen is probed for the selection frame while a game is in progress. */
-export const AUGMENT_DETECTION_POLL_INTERVAL = 1500
+/** How often the screen is probed (with a small frame) for the selection screen while a game is in progress. */
+export const AUGMENT_DETECTION_POLL_INTERVAL = 2000
 
 export interface AugmentDetectionMainContext {
   namespace: string

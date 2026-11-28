@@ -2,8 +2,7 @@ import type { BgraBitmap } from './card-layout'
 
 /**
  * Turns an upscaled BGRA title strip (light text on a dark card) into the dark-on-light,
- * contrast-stretched BGRA image Tesseract reads best. Also returns a cheap fingerprint so
- * unchanged cards are not re-recognised.
+ * contrast-stretched BGRA image Tesseract reads best.
  */
 export function preprocessTitleStrip({ data, width, height }: BgraBitmap) {
   const pixelCount = width * height
@@ -23,7 +22,6 @@ export function preprocessTitleStrip({ data, width, height }: BgraBitmap) {
 
   const range = Math.max(1, max - min)
   const output = Buffer.alloc(pixelCount * 4)
-  let fingerprint = 0
 
   for (let i = 0; i < pixelCount; i += 1) {
     const stretched = Math.round(((grey[i] - min) / range) * 255)
@@ -33,12 +31,7 @@ export function preprocessTitleStrip({ data, width, height }: BgraBitmap) {
     output[offset + 1] = inverted
     output[offset + 2] = inverted
     output[offset + 3] = 255
-
-    // coarse FNV-style hash over a sparse sample, quantised so capture noise doesn't change it
-    if (i % 7 === 0) {
-      fingerprint = Math.imul(fingerprint ^ (inverted >> 5), 16777619) >>> 0
-    }
   }
 
-  return { bitmap: output, fingerprint, hasText: max - min >= 60 }
+  return { bitmap: output, hasText: max - min >= 60 }
 }

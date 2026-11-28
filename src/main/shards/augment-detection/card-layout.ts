@@ -92,3 +92,24 @@ export function isAugmentSelectionVisible({ data, width, height }: BgraBitmap) {
 
   return cardsMatching >= 2
 }
+
+/**
+ * Cheap per-card fingerprint of the title region, computed straight from the (possibly low
+ * resolution) frame. Changes when a title changes, e.g. after a reroll, without any OCR work.
+ */
+export function getTitleFingerprints({ data, width, height }: BgraBitmap) {
+  return getCardTitleRects(width, height).map((rect) => {
+    let hash = 2166136261
+
+    for (let y = Math.max(0, rect.y); y < Math.min(height, rect.y + rect.height); y += 1) {
+      for (let x = Math.max(0, rect.x); x < Math.min(width, rect.x + rect.width); x += 1) {
+        const offset = (y * width + x) * 4
+        const luminance = (data[offset] + data[offset + 1] * 2 + data[offset + 2]) >> 2
+        // quantised so capture noise does not change the hash
+        hash = Math.imul(hash ^ (luminance >> 5), 16777619) >>> 0
+      }
+    }
+
+    return hash
+  })
+}

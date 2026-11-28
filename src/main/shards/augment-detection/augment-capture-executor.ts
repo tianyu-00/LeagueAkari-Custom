@@ -12,10 +12,16 @@ export interface CapturedFrame extends BgraBitmap {
  * black here; the game must run in Borderless mode.
  */
 export class AugmentCaptureExecutor {
-  async capturePrimaryDisplay(): Promise<CapturedFrame> {
+  /**
+   * @param maxWidth Capture at a reduced size. Copying a full-resolution frame every poll stalls
+   * the game, so the cheap "is the selection screen up" probe uses a small frame.
+   */
+  async capturePrimaryDisplay({ maxWidth }: { maxWidth?: number } = {}): Promise<CapturedFrame> {
     const display = screen.getPrimaryDisplay()
-    const width = Math.round(display.size.width * display.scaleFactor)
-    const height = Math.round(display.size.height * display.scaleFactor)
+    const fullWidth = Math.round(display.size.width * display.scaleFactor)
+    const fullHeight = Math.round(display.size.height * display.scaleFactor)
+    const width = maxWidth ? Math.min(maxWidth, fullWidth) : fullWidth
+    const height = Math.round((fullHeight * width) / fullWidth)
 
     const sources = await desktopCapturer.getSources({
       types: ['screen'],

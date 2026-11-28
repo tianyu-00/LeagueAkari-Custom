@@ -7,7 +7,7 @@ import type {
 import { nativeImage } from 'electron'
 import { compareShallow } from 'mobx'
 
-import { AugmentCaptureExecutor } from './augment-capture-executor'
+import { AugmentCaptureExecutor, type CapturedFrame } from './augment-capture-executor'
 import {
   type AugmentNameIndex,
   buildAugmentNameIndex,
@@ -16,11 +16,13 @@ import {
 } from './augment-name-matcher'
 import { AugmentOcrExecutor, type OcrLanguage } from './augment-ocr-executor'
 import { AugmentStatsLoader } from './augment-stats-loader'
-import { getCardTitleRects, isAugmentSelectionVisible } from './card-layout'
+import { getCardTitleRects, getTitleFingerprints, isAugmentSelectionVisible } from './card-layout'
 import { AUGMENT_DETECTION_POLL_INTERVAL, type AugmentDetectionMainContext } from './context'
 import { preprocessTitleStrip } from './title-strip'
 
 const OCR_UPSCALE = 3
+/** Width of the cheap probe frame; wide enough to sample the card body and title regions. */
+const PROBE_WIDTH = 640
 const PREVIEW_WIDTH = 960
 
 export class AugmentDetectionController {
@@ -135,111 +137,125 @@ export class AugmentDetectionController {
 
   private async _scan({ force }: { force: boolean }) {
     this._isScanning = true
-    const startedAt = Date.now()
-    const { state, settings } = this._context
+    const { state } = this._context
 
     try {
-      const frame = await this._capture.capturePrimaryDisplay()
-      const selectionVisible = isAugmentSelectionVisible(frame)
-      const language = this._resolveLanguage(settings.ocrLanguage)
+      if (force) {
+        // Debug capture: full resolution, no frame check, with a preview image.
+        const frame = await this._capture.capturePrimaryDisplay()
+        const selectionVisible = isAugmentSelectionVisible(frame)
+        const previewImage = `data:image/jpeg;base64,${frame.image
+          .resize({ width: PREVIEW_WIDTH })
+          .toJPEG(80)
+          .toString('base64')}`
+        this._lastFingerprints = []
+        const result = await this._recognize(frame, selectionVisible)
+        return { result, previewImage }
+      }
 
-      const previewImage = force
-        ? `data:image/jpeg;base64,${frame.image
-            .resize({ width: PREVIEW_WIDTH })
-            .toJPEG(80)
-            .toString('base64')}`
-        : undefined
-
-      if (!selectionVisible && !force) {
+      // Stage 1: a tiny frame answers "is the selection screen up, and did a title change?".
+      const probe = await this._capture.capturePrimaryDisplay({ maxWidth: PROBE_WIDTH })
+      if (!isAugmentSelectionVisible(probe)) {
         state.setOverlayVisible(false)
         state.setStatus('idle')
         this._lastFingerprints = []
-        return { result: null, previewImage }
+        return { result: null, previewImage: undefined }
       }
 
-      state.setStatus('scanning')
-
-      const nameIndex = this._getNameIndex()
-      const championId = this._getCurrentChampionId()
-      const strips = getCardTitleRects(frame.width, frame.height).map((rect) => {
-        const strip = frame.image
-          .crop(rect)
-          .resize({ width: rect.width * OCR_UPSCALE, quality: 'best' })
-        const size = strip.getSize()
-        const prepared = preprocessTitleStrip({
-          data: strip.toBitmap(),
-          width: size.width,
-          height: size.height
-        })
-        const png = nativeImage
-          .createFromBitmap(prepared.bitmap, { width: size.width, height: size.height })
-          .toPNG()
-        return { prepared, png }
-      })
-
-      const fingerprints = strips.map((strip) => strip.prepared.fingerprint)
+      const fingerprints = getTitleFingerprints(probe)
       const unchanged =
         this._lastFingerprints.length === fingerprints.length &&
         fingerprints.every((value, i) => value === this._lastFingerprints[i])
-      if (!force && unchanged) {
+      if (unchanged) {
         state.setStatus('detected')
-        return { result: null, previewImage }
+        return { result: null, previewImage: undefined }
       }
 
-      const cards: AugmentCardDetection[] = []
-      for (const [index, { prepared, png }] of strips.entries()) {
-        const titleImage = `data:image/png;base64,${png.toString('base64')}`
-
-        if (!prepared.hasText) {
-          cards.push({
-            index,
-            ocrText: '',
-            ocrConfidence: 0,
-            match: null,
-            candidates: [],
-            stats: null,
-            titleImage
-          })
-          continue
-        }
-
-        const { text, confidence } = await this._ocr.recognize(png, language)
-        const { match, candidates } = matchAugmentName(text, nameIndex)
-        const stats = match
-          ? await this._statsLoader.getCardStats(match.augmentIds, championId)
-          : null
-        cards.push({
-          index,
-          ocrText: text.replace(/\s/g, ''),
-          ocrConfidence: Math.round(confidence),
-          match,
-          candidates,
-          stats,
-          titleImage
-        })
-      }
-
-      const result: AugmentDetectionResult = {
-        capturedAt: startedAt,
-        screenWidth: frame.width,
-        screenHeight: frame.height,
-        selectionVisible,
-        cards,
-        durationMs: Date.now() - startedAt,
-        ocrLanguage: language,
-        championId,
-        championName: championId
-          ? (this._context.leagueClient.data.gameData.champions[championId]?.name ?? null)
-          : null
-      }
-
+      // Stage 2: first appearance or a changed title; take a full frame and read it.
+      const frame = await this._capture.capturePrimaryDisplay()
+      const result = await this._recognize(frame, true)
       this._lastFingerprints = fingerprints
-      state.setStatus('detected')
-      state.setLastResult(result)
-      state.setOverlayVisible(selectionVisible)
-      return { result, previewImage }
+      return { result, previewImage: undefined }
     } finally {
       this._isScanning = false
     }
+  }
+
+  private async _recognize(frame: CapturedFrame, selectionVisible: boolean) {
+    const startedAt = Date.now()
+    const { state, settings } = this._context
+    const language = this._resolveLanguage(settings.ocrLanguage)
+
+    state.setStatus('scanning')
+
+    const nameIndex = this._getNameIndex()
+    const championId = this._getCurrentChampionId()
+    const strips = getCardTitleRects(frame.width, frame.height).map((rect) => {
+      const strip = frame.image
+        .crop(rect)
+        .resize({ width: rect.width * OCR_UPSCALE, quality: 'best' })
+      const size = strip.getSize()
+      const prepared = preprocessTitleStrip({
+        data: strip.toBitmap(),
+        width: size.width,
+        height: size.height
+      })
+      const png = nativeImage
+        .createFromBitmap(prepared.bitmap, { width: size.width, height: size.height })
+        .toPNG()
+      return { prepared, png }
+    })
+
+    const cards: AugmentCardDetection[] = []
+    for (const [index, { prepared, png }] of strips.entries()) {
+      const titleImage = `data:image/png;base64,${png.toString('base64')}`
+
+      if (!prepared.hasText) {
+        cards.push({
+          index,
+          ocrText: '',
+          ocrConfidence: 0,
+          match: null,
+          candidates: [],
+          stats: null,
+          titleImage
+        })
+        continue
+      }
+
+      const { text, confidence } = await this._ocr.recognize(png, language)
+      const { match, candidates } = matchAugmentName(text, nameIndex)
+      const stats = match
+        ? await this._statsLoader.getCardStats(match.augmentIds, championId)
+        : null
+      cards.push({
+        index,
+        ocrText: text.replace(/\s/g, ''),
+        ocrConfidence: Math.round(confidence),
+        match,
+        candidates,
+        stats,
+        titleImage
+      })
+    }
+
+    const result: AugmentDetectionResult = {
+      capturedAt: startedAt,
+      screenWidth: frame.width,
+      screenHeight: frame.height,
+      selectionVisible,
+      cards,
+      durationMs: Date.now() - startedAt,
+      ocrLanguage: language,
+      championId,
+      championName: championId
+        ? (this._context.leagueClient.data.gameData.champions[championId]?.name ?? null)
+        : null
+    }
+
+    state.setStatus('detected')
+    state.setLastResult(result)
+    state.setOverlayVisible(selectionVisible)
+    return result
   }
 }
